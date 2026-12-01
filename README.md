@@ -56,7 +56,8 @@ Trạng thái bộ gate: đặc tả yêu cầu, chưa phải bộ kiểm thử 
 - [x] Khởi tạo repo và workflow `.github/workflows/phase1.yml`.
 - [x] Thêm workflow thử Qwen CPU `.github/workflows/qwen-smoke.yml`.
 - [ ] Xác minh kết quả chạy runner và Qwen thực tế.
-- [ ] Nhập LAB-PSEO-MASTER-13420.xlsx; đối chiếu ID trùng và trạng thái WordPress.
+- [x] Nhập [Master Matrix](matrix/LAB-PSEO-MASTER-13420.xlsx); phát hiện ID trùng và đối chiếu bài công khai trên LAB.
+- [ ] Chạy preflight xác thực để đối chiếu cả bài nháp, hẹn giờ và các trạng thái nội bộ.
 - [ ] Lập trình 10 SEO QA Gate; kiểm thử PASS/FAIL/HOLD và một bài tiếng Việt.
 - [ ] Kết nối WordPress để tạo nháp sau khi được duyệt.
 - [ ] Đo tốc độ, hạn mức và quyết định lịch chạy.
@@ -65,3 +66,5 @@ Trạng thái: TEST ONLY. Chưa có xác nhận Qwen chạy thành công; chưa 
 
 ### Cách kiểm thử
 Vào Actions → Phase 1 - Runner smoke test hoặc Phase 2 - Local Qwen smoke → Run workflow. Đọc kết quả và log trước khi chuyển giai đoạn.
+
+Xem [hướng dẫn LAB Auto Writer](matrix/README.md) để kiểm tra Matrix, đối chiếu LAB và tạo bản nháp biên tập bằng Qwen CPU.

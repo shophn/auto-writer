@@ -260,7 +260,8 @@ def classify(rows, inventory=None):
         status = str(row["Trạng thái"] or "").strip().upper()
         ident = row_id(row)
         title, slug = row["Tiêu đề SEO"], row["Slug đề xuất"]
-        entry = {"id": row["ID"], "source": row["_source"], "matrix_status": row["Trạng thái"]}
+        entry = {"id": row["ID"], "source": row["_source"], "matrix_status": row["Trạng thái"],
+                 "keyword": row["Từ khóa chính"], "intent": row.get("Góc nội dung"), "slug": slug}
         report.append(entry)
         if ids[ident] > 1:
             entry["duplicate_id"] = True
@@ -292,6 +293,7 @@ def classify(rows, inventory=None):
                 entry["result"] = "needs_category_or_links"
                 continue
             entry["result"] = "candidate"
+            entry["category_id"] = category_id
             candidates.append((row, category_id, links))
     return report, candidates
 
@@ -446,6 +448,10 @@ def main():
         posts, categories = wp_inventory(args.mode == "audit-public")
     inventory = Inventory(posts, categories) if args.mode != "validate" else None
     report, candidates = classify(rows, inventory)
+    if args.mode == "audit-public":
+        for entry in report:
+            if entry["result"] == "candidate":
+                entry["result"] = "candidate_public_only"
     duplicate_ids = {row_id(row) for row, entry in zip(rows, report) if entry.get("duplicate_id")}
     summary = {
         "mode": args.mode, "matrix_rows": len(rows),
