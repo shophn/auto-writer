@@ -1,6 +1,10 @@
 name: "Phase 2 - Local Qwen smoke"
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/qwen-smoke.yml'
 permissions:
   contents: read
 concurrency:
@@ -18,7 +22,7 @@ jobs:
           mkdir -p runtime
           curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o runtime/llama.tar.gz
           tar -xzf runtime/llama.tar.gz -C runtime
-          curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
+          curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
           ls -lh runtime/model.gguf
       - name: Generate Vietnamese text using CPU only
         shell: bash
