@@ -1,0 +1,53 @@
+name: "Phase 2 - Local Qwen smoke"
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qwen-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Download pinned CPU runtime and public model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runtime
+          curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o runtime/llama.tar.gz
+          tar -xzf runtime/llama.tar.gz -C runtime
+          curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
+          ls -lh runtime/model.gguf
+      - name: Generate Vietnamese text using CPU only
+        shell: bash
+        run: |
+          set -euo pipefail
+          server="$(find runtime -type f -name llama-server -print -quit)"
+          test -n "$server"
+          export LD_LIBRARY_PATH="$(dirname "$server"):${LD_LIBRARY_PATH:-}"
+          "$server" -m runtime/model.gguf --host 127.0.0.1 --port 8080 -ngl 0 -t 2 -c 2048 > runtime/server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -n 35 runtime/server.log' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
+            kill -0 "$pid"
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/health
+          python3 - <<'PY'
+          import json, time, urllib.request
+          prompt = "Viết một đoạn tiếng Việt khoảng 70 từ hướng dẫn kiểm tra lốp và phanh trước khi thuê xe máy. Không nêu giá, địa chỉ hoặc khẳng định về cửa hàng. /no_think"
+          payload = {"model":"local","messages":[{"role":"user","content":prompt}],"max_tokens":400,"temperature":0.3,"chat_template_kwargs":{"enable_thinking":False}}
+          request = urllib.request.Request("http://127.0.0.1:8080/v1/chat/completions",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"})
+          start = time.monotonic()
+          with urllib.request.urlopen(request,timeout=240) as response:
+              result = json.load(response)
+          answer = result["choices"][0]["message"]["content"] or ""
+          print(answer)
+          assert len(answer.split()) >= 20, "Insufficient output"
+          assert any(c in answer.lower() for c in "ăâđêôơưáàảãạ"), "Vietnamese character check failed"
+          print(json.dumps({"stage":"local-inference","status":"PASS","seconds":round(time.monotonic()-start,2),"usage":result.get("usage")},ensure_ascii=False))
+          PY
+          echo "Local inference smoke passed; editorial quality not certified; no external inference API or WordPress writes." >> "$GITHUB_STEP_SUMMARY"
