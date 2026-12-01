@@ -1,0 +1,132 @@
+name: LAB Auto Writer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'matrix/LAB-PSEO-MASTER-13420.xlsx'
+      - 'scripts/auto_writer.py'
+      - 'requirements.txt'
+      - '.github/workflows/lab-auto-writer.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "validate, audit công khai, preflight đầy đủ, hoặc tạo bản nháp"
+        type: choice
+        options: [validate, audit-public, preflight, generate]
+        default: audit-public
+      matrix_id:
+        description: "ID cụ thể nếu cần chạy riêng hoặc thử lại ID từng trượt QA"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.event_name == 'push' || inputs.mode != 'generate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Validate Matrix or reconcile WordPress LAB
+        env:
+          MODE: ${{ inputs.mode || 'validate' }}
+          WP_LAB_USER: ${{ inputs.mode == 'preflight' && secrets.WP_LAB_USER || '' }}
+          WP_LAB_APP_PASSWORD: ${{ inputs.mode == 'preflight' && secrets.WP_LAB_APP_PASSWORD || '' }}
+        run: python scripts/auto_writer.py "$MODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-preflight
+          path: out/preflight.json
+
+  generate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.mode == 'generate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    concurrency:
+      group: lab-auto-writer-checkpoint
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Check WordPress authentication configuration
+        env:
+          WP_LAB_USER: ${{ secrets.WP_LAB_USER }}
+          WP_LAB_APP_PASSWORD: ${{ secrets.WP_LAB_APP_PASSWORD }}
+        run: |
+          if [[ -z "$WP_LAB_USER" || -z "$WP_LAB_APP_PASSWORD" ]]; then
+            echo "::error::Configure WP_LAB_USER and WP_LAB_APP_PASSWORD before generating drafts."
+            exit 1
+          fi
+      - name: Restore checkpoint worktree
+        run: |
+          checkpoint="$RUNNER_TEMP/lab-checkpoint"
+          remote_checkpoint="$(git ls-remote --heads origin refs/heads/auto-writer-checkpoint)"
+          if [[ -n "$remote_checkpoint" ]]; then
+            git fetch --depth=1 origin refs/heads/auto-writer-checkpoint
+            git worktree add --detach "$checkpoint" FETCH_HEAD
+          else
+            git worktree add --detach "$checkpoint"
+            git -C "$checkpoint" switch --orphan auto-writer-checkpoint
+          fi
+          git -C "$checkpoint" config user.name 'github-actions[bot]'
+          git -C "$checkpoint" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Download pinned llama.cpp and Qwen
+        run: |
+          mkdir -p "$RUNNER_TEMP/qwen"
+          cd "$RUNNER_TEMP/qwen"
+          curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o llama.tar.gz
+          tar -xzf llama.tar.gz
+          curl -fL --retry 2 --max-time 360 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4/Qwen3-1.7B-Q8_0.gguf -o model.gguf
+      - name: Reconcile WordPress then generate and check local drafts
+        env:
+          WP_LAB_USER: ${{ secrets.WP_LAB_USER }}
+          WP_LAB_APP_PASSWORD: ${{ secrets.WP_LAB_APP_PASSWORD }}
+          MATRIX_ID: ${{ inputs.matrix_id }}
+        shell: bash
+        run: |
+          runtime="$RUNNER_TEMP/qwen"
+          server="$(find "$runtime" -type f -name llama-server -print -quit)"
+          test -n "$server"
+          LD_LIBRARY_PATH="$(dirname "$server"):${LD_LIBRARY_PATH:-}" \
+            "$server" -m "$runtime/model.gguf" --host 127.0.0.1 --port 8080 -ngl 0 -t 2 -c 12288 \
+            > "$runtime/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
+            kill -0 "$pid" || { tail -n 30 "$runtime/server.log"; exit 1; }
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/health
+          python scripts/auto_writer.py generate --checkpoint "$RUNNER_TEMP/lab-checkpoint" \
+            --id "$MATRIX_ID"
+      - name: Save checkpoint and review drafts
+        if: always()
+        run: |
+          checkpoint="$RUNNER_TEMP/lab-checkpoint"
+          if [[ ! -f "$checkpoint/checkpoint.json" ]]; then exit 0; fi
+          cd "$checkpoint"
+          git add -- checkpoint.json
+          if [[ -d drafts ]]; then git add -- drafts; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Checkpoint LAB Auto Writer run $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/auto-writer-checkpoint
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-auto-writer
+          path: out/
+          if-no-files-found: ignore
