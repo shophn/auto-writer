@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/qwen-article-pilot.yml'
+      - 'scripts/qwen_pilot.py'
 permissions:
   contents: read
 concurrency:
@@ -31,7 +32,7 @@ jobs:
           tar -xzf runtime/llama.tar.gz -C runtime
           curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
           ls -lh runtime/model.gguf
-      - name: Write one Matrix article and record QA
+      - name: Write one Matrix article in Markdown and record QA
         shell: bash
         run: |
           set -euo pipefail
