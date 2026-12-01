@@ -43,6 +43,15 @@ Báo cáo cho từng dòng Matrix: ID, keyword, intent, slug, nguồn, trạng t
 
 Trạng thái bộ gate: đặc tả yêu cầu, chưa phải bộ kiểm thử thực thi. Phải lập trình và kiểm thử từng gate với mẫu PASS/FAIL/HOLD trước khi bật Autopilot.
 
+### Chính sách Autopilot — duyệt ngày 2026-12-02
+
+- Mục tiêu tối đa 12 bài đạt QA/ngày (giờ Việt Nam), không phải chỉ tiêu bắt buộc. Không bù số lượng bằng bài kém chất lượng.
+- Dự kiến 3 phiên/ngày, tối đa 4 bài/phiên; lịch chỉ được bật sau khi nghiệm thu Qwen, Matrix, QA Gate và kết nối WordPress.
+- Giới hạn chi phí AI và Actions phát sinh: 0 đồng. Kiểm tra ngân sách chung của tài khoản; dừng trước khi hết phần miễn phí. Giữ repo private.
+- Ưu tiên nội dung, không tạo ảnh trong workflow; ảnh đại diện sẽ được chủ website bổ sung sau. Không coi thiếu ảnh là lỗi chặn bài.
+- Chỉ chọn dòng Matrix đã xác minh đủ điều kiện, không trùng bài hiện có, không HOLD; ghi checkpoint sau từng bài. Không chạy chồng phiên, không thử lại vô hạn.
+- Chủ website đồng ý hướng vận hành tự động 12 bài/ngày sau khi các điều kiện nghiệm thu đạt. Hiện chưa bật lịch, chưa có quyền ghi WordPress đã kiểm chứng và chưa có kết quả Qwen thực tế. Không đánh dấu đã đăng nếu chưa kiểm tra production.
+
 ### Checkpoint hiện tại (2026-12-02)
 - [x] Khởi tạo repo và workflow `.github/workflows/phase1.yml`.
 - [x] Thêm workflow thử Qwen CPU `.github/workflows/qwen-smoke.yml`.
