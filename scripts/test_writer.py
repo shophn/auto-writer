@@ -14,7 +14,7 @@ class WriterTests(unittest.TestCase):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.row = {"ID":"AG-002-1", "Trạng thái":"CHỜ QA", "Địa danh":"Kiên Hải",
+        self.row = {"ID":"TEST-002-1", "Trạng thái":"CHỜ QA", "Địa danh":"Kiên Hải",
                     "Phương tiện":"xe máy", "Tiêu đề SEO":"App thuê xe máy Kiên Hải",
                     "Nguồn địa danh":"https://example.org/", "Slug đề xuất":"app-thue-xe",
                     "_min":1000, "_max":1500}
@@ -49,17 +49,29 @@ class WriterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.qa(dict(self.row, _min=1200), article)
 
+    def test_benchmark_blocks(self):
+        self.assertTrue({"ag-002-1","cm-002-1","ct-002-1"} <= w.benchmark_blocks())
+
     def test_protected_rows(self):
         for status in ["HOLD", "PUBLISHED"]:
             with self.assertRaises(ValueError):
                 w.generate(dict(self.row, **{"Trạng thái":status}))
-        args = SimpleNamespace(id="AG-002-1", checkpoint=self.root)
+        args = SimpleNamespace(id="TEST-002-1", checkpoint=self.root)
         path = self.root/"checkpoint.json"
         for status in ("hold", "published", "pending_editorial_qa"):
-            state = {"ag-002-1":{"result":status}}
+            state = {"test-002-1":{"result":status}}
             w.save_json(path, state)
             self.assertEqual(w.make_draft(args, [(self.row, 1, [])], self.root), [])
             self.assertEqual(json.loads(path.read_text()), state)
+
+    def test_same_intent_other_id(self):
+        self.row.update({"Tỉnh/thành":"An Giang", "Góc nội dung":"Hỏi thuê trên đảo"})
+        state = {"old":{"result":"pending_editorial_qa", "intent_hash":w.intent_key(self.row)}}
+        w.save_json(self.root/"checkpoint.json", state)
+        args = SimpleNamespace(id=None, checkpoint=self.root)
+        with patch.object(w, "generate") as generate:
+            self.assertEqual(w.make_draft(args, [(self.row, 1, [])], self.root), [])
+            generate.assert_not_called()
 
     def test_links_and_markup(self):
         links = [dict(url=w.LAB+"/"+str(i), title="<script>test</script>") for i in range(3)]

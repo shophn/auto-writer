@@ -1,0 +1,453 @@
+{
+  "date": "2026-12-12",
+  "production": false,
+  "wordpress_write": false,
+  "decision": "NO_GO",
+  "blocked": [
+    "AG-002-1",
+    "CM-002-1",
+    "CT-002-1"
+  ],
+  "trials": [
+    {
+      "run": 49022114932,
+      "job": 150785977121,
+      "model": "1.7B Q8_0",
+      "seconds": 298,
+      "conclusion": "failure",
+      "rows": [
+        {
+          "id": "AG-002-1",
+          "gates": {
+            "G01": "CATEGORY_UNVERIFIED",
+            "G02": "PUBLIC_MATCH",
+            "G03": "SOURCE_REVIEW",
+            "G04": "REVIEW",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "HOLD",
+          "publish": false,
+          "seconds": 0
+        },
+        {
+          "id": "BN-002-1",
+          "gates": {
+            "G01": "INTENT_REVIEW",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "CHECK_STRUCTURE",
+            "G05": "FAIL_LENGTH",
+            "G06": "ANCHOR_REVIEW",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "tokens": 1892,
+          "calls": 8,
+          "repairs": 0,
+          "generation_s": 97.83,
+          "parts": [
+            272,
+            193,
+            263,
+            150,
+            304,
+            291
+          ],
+          "words": 1554,
+          "official_length": true,
+          "trial_length": false,
+          "meta_chars": 147,
+          "structure": false,
+          "links_ok": 3,
+          "seconds": 100.44,
+          "tokens_s": 19.34
+        },
+        {
+          "id": "CM-002-1",
+          "gates": {
+            "G01": "INTENT_REVIEW",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "REVIEW",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "HOLD",
+          "publish": false,
+          "tokens": 1652,
+          "calls": 6,
+          "repairs": 0,
+          "generation_s": 86.75,
+          "error": "ValueError",
+          "seconds": 86.76,
+          "tokens_s": 19.04
+        }
+      ]
+    },
+    {
+      "run": 49022187082,
+      "job": 150786208930,
+      "model": "4B Q4_K_M",
+      "seconds": 435,
+      "conclusion": "failure",
+      "rows": [
+        {
+          "id": "AG-002-1",
+          "gates": {
+            "G01": "CATEGORY_UNVERIFIED",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "REVIEW",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "REVIEW_ONLY",
+          "publish": false,
+          "tokens": 1158,
+          "calls": 8,
+          "repairs": 0,
+          "generation_s": 127.53,
+          "parts": [
+            137,
+            143,
+            245,
+            158,
+            166,
+            95
+          ],
+          "words": 1025,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 146,
+          "structure": true,
+          "links_ok": 0,
+          "seconds": 127.53,
+          "tokens_s": 9.08
+        },
+        {
+          "id": "BN-002-1",
+          "gates": {
+            "G01": "CATEGORY_UNVERIFIED",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "CHECK_STRUCTURE",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "tokens": 1173,
+          "calls": 8,
+          "repairs": 0,
+          "generation_s": 129.2,
+          "parts": [
+            159,
+            170,
+            152,
+            190,
+            185,
+            88
+          ],
+          "words": 1025,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": false,
+          "links_ok": 0,
+          "seconds": 129.2,
+          "tokens_s": 9.08
+        },
+        {
+          "id": "CM-002-1",
+          "gates": {
+            "G01": "CATEGORY_UNVERIFIED",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "CHECK_STRUCTURE",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "tokens": 1195,
+          "calls": 9,
+          "repairs": 1,
+          "generation_s": 140.25,
+          "parts": [
+            209,
+            152,
+            174,
+            159,
+            164,
+            87
+          ],
+          "words": 1026,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 146,
+          "structure": false,
+          "links_ok": 0,
+          "seconds": 140.26,
+          "tokens_s": 8.52
+        }
+      ]
+    },
+    {
+      "run": 49022744633,
+      "job": 150787997900,
+      "model": "4B Q4_K_M",
+      "seconds": 593,
+      "conclusion": "failure",
+      "rows": [
+        {
+          "id": "BN-002-1",
+          "gates": {
+            "G01": "CATEGORY_INTENT_REVIEW",
+            "G02": "INVENTORY_REVIEW",
+            "G03": "FAIL_PRICE",
+            "G04": "RENDER_REVIEW",
+            "G05": "EDITORIAL_REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "EVIDENCE_REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "SEMANTIC_REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "model_b": "4",
+          "tokens": 1236,
+          "calls": 9,
+          "repairs": 1,
+          "generation_s": 175.56,
+          "parts": [
+            229,
+            149,
+            205,
+            145,
+            144,
+            70
+          ],
+          "words": 1023,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": false,
+          "error": "ValueError",
+          "seconds": 175.57,
+          "tokens_s": 7.04
+        },
+        {
+          "id": "CT-002-1",
+          "gates": {
+            "G01": "CATEGORY_INTENT_REVIEW",
+            "G02": "INVENTORY_REVIEW",
+            "G03": "FAIL_PRICE",
+            "G04": "RENDER_REVIEW",
+            "G05": "EDITORIAL_REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "EVIDENCE_REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "SEMANTIC_REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "model_b": "4",
+          "tokens": 1247,
+          "calls": 9,
+          "repairs": 1,
+          "generation_s": 178.45,
+          "parts": [
+            228,
+            150,
+            159,
+            150,
+            149,
+            87
+          ],
+          "words": 1004,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": false,
+          "error": "ValueError",
+          "seconds": 178.46,
+          "tokens_s": 6.99
+        },
+        {
+          "id": "CB-002-1",
+          "gates": {
+            "G01": "CATEGORY_INTENT_REVIEW",
+            "G02": "INVENTORY_REVIEW",
+            "G03": "SOURCE_REVIEW",
+            "G04": "RENDER_REVIEW",
+            "G05": "EDITORIAL_REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "EVIDENCE_REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "SEMANTIC_REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "REVIEW_ONLY",
+          "publish": false,
+          "model_b": "4",
+          "tokens": 1261,
+          "calls": 10,
+          "repairs": 2,
+          "generation_s": 183.96,
+          "parts": [
+            136,
+            147,
+            223,
+            182,
+            191,
+            91
+          ],
+          "words": 1051,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": true,
+          "seconds": 183.98,
+          "tokens_s": 6.85
+        }
+      ]
+    },
+    {
+      "run": 49022744633,
+      "job": 150787998125,
+      "model": "1.7B Q8_0",
+      "seconds": 258,
+      "conclusion": "failure",
+      "rows": [
+        {
+          "id": "BN-002-1",
+          "gates": {
+            "G01": "CATEGORY_INTENT_REVIEW",
+            "G02": "INVENTORY_REVIEW",
+            "G03": "FAIL_PRICE",
+            "G04": "RENDER_REVIEW",
+            "G05": "EDITORIAL_REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "EVIDENCE_REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "SEMANTIC_REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "model_b": "1.7",
+          "tokens": 1224,
+          "calls": 8,
+          "repairs": 0,
+          "generation_s": 65.41,
+          "parts": [
+            103,
+            140,
+            157,
+            170,
+            214,
+            148
+          ],
+          "words": 1013,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": false,
+          "error": "ValueError",
+          "seconds": 65.42,
+          "tokens_s": 18.71
+        },
+        {
+          "id": "CT-002-1",
+          "gates": {
+            "G01": "CATEGORY_UNVERIFIED",
+            "G02": "PRIVATE_INVENTORY_REQUIRED",
+            "G03": "SOURCE_REVIEW",
+            "G04": "REVIEW",
+            "G05": "REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "HOLD",
+          "publish": false,
+          "model_b": "1.7",
+          "tokens": 1518,
+          "calls": 6,
+          "repairs": 0,
+          "generation_s": 80.24,
+          "error": "ValueError",
+          "seconds": 80.24,
+          "tokens_s": 18.92
+        },
+        {
+          "id": "CB-002-1",
+          "gates": {
+            "G01": "CATEGORY_INTENT_REVIEW",
+            "G02": "INVENTORY_REVIEW",
+            "G03": "FAIL_PRICE",
+            "G04": "RENDER_REVIEW",
+            "G05": "EDITORIAL_REVIEW",
+            "G06": "UNVERIFIED",
+            "G07": "EVIDENCE_REVIEW",
+            "G08": "NOT_RENDERED",
+            "G09": "SEMANTIC_REVIEW",
+            "G10": "RELEASE_BLOCKED"
+          },
+          "status": "FAIL",
+          "publish": false,
+          "model_b": "1.7",
+          "tokens": 1355,
+          "calls": 9,
+          "repairs": 1,
+          "generation_s": 74.66,
+          "parts": [
+            162,
+            146,
+            211,
+            226,
+            132,
+            131
+          ],
+          "words": 1089,
+          "official_length": false,
+          "trial_length": true,
+          "meta_chars": 147,
+          "structure": false,
+          "error": "ValueError",
+          "seconds": 74.67,
+          "tokens_s": 18.15
+        }
+      ]
+    }
+  ]
+}

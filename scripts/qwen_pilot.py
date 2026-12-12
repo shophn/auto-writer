@@ -3,7 +3,7 @@ import json
 import os
 import time
 from pathlib import Path
-from auto_writer import (MATRIX, classify, generate, load_matrix, review_gates, save_json)
+from auto_writer import (MATRIX, benchmark_blocks, classify, generate, load_matrix, review_gates, save_json)
 
 
 def main():
@@ -12,14 +12,14 @@ def main():
     eligible = {r["ID"]: r for r, item in zip(rows, report)
                 if item["result"] == "valid_for_preflight"}
     results, seen = [], set()
-    for ident in ("BN-002-1", "CT-002-1", "CB-002-1"):
+    for ident in ("BN-002-1", "DL-002-1", "CB-002-1"):
         start = time.monotonic()
         gates = {f"G{i:02}": "REVIEW" for i in range(1, 11)}
         gates.update(G02="PRIVATE_INVENTORY_REQUIRED", G03="SOURCE_REVIEW",
                      G06="UNVERIFIED", G08="NOT_RENDERED", G10="RELEASE_BLOCKED")
         m = dict(id=ident, gates=gates, status="HOLD", publish=False)
         try:
-            if ident not in eligible:
+            if ident not in eligible or ident.casefold() in benchmark_blocks():
                 gates["G01"] = "BLOCKED"
                 continue
             original = eligible[ident]

@@ -7,6 +7,14 @@ Mục tiêu: tự động hóa nội dung hữu ích cho LAB bằng GitHub Actio
 
 Website duy nhất: https://lab.thuexemaynguyentu.com/
 
+### V2 · Chờ nghiệm thu
+
+- [Nghiên cứu giấy phép và điều khoản vận hành](docs/research-v2.md) · [Kết quả và checkpoint](docs/benchmark-v2.md)
+- Chạy kiểm thử với `python scripts/test_writer.py` và `python scripts/auto_writer.py validate` sau khi cài requirements.txt.
+- Trên Linux x64, chạy `QWEN_SIZE=1.7 bash scripts/cpu.sh python scripts/qwen_pilot.py` hoặc đặt `QWEN_SIZE=4`. Mỗi phiên dùng một server cục bộ. Chỉ tải runtime và model khi cần. Để đo tốc độ mới, dùng thư mục làm việc mới. Nếu giữ out/local/sections, phiên sau dùng lại các phần có cùng ID, dữ liệu Matrix, model và prompt.
+- Pilot ngoại tuyến chạy ba ca thử độc lập. Chỉ bản sao trong bộ nhớ có ngưỡng 1.000–1.500 từ. Bản nháp JSON lưu tạm trong out/local, thống kê trong out/pilot/qa.json. Không đưa thư mục out lên Git. Kết quả REVIEW_ONLY còn cần biên tập và đối chiếu G01–G10.
+- Writer chính giữ giới hạn Matrix, kiểm tra kho bài và liên kết. Adapter chỉ tạo bản xem trước HTML. Workflow trên repo công khai tắt các chế độ truy cập WordPress. Không có lịch sản xuất.
+
 ### Luồng dự kiến
 Excel Matrix → chọn một dòng hợp lệ → Qwen viết → QA → lưu bản nháp → đối chiếu WordPress → cập nhật checkpoint.
 
@@ -41,7 +49,7 @@ QA gồm kiểm tra tự động bằng Python và đánh giá nội dung bằng
 
 Báo cáo cho từng dòng Matrix: ID, keyword, intent, slug, nguồn, trạng thái từng gate, lý do lỗi, số từ, link, thời gian chạy, WP post ID/URL nếu có, checkpoint. Giữ nguyên Matrix gốc; cập nhật trạng thái trên bản làm việc.
 
-Trạng thái bộ gate: đặc tả yêu cầu, chưa phải bộ kiểm thử thực thi. Phải lập trình và kiểm thử từng gate với mẫu PASS/FAIL/HOLD trước khi bật Autopilot.
+V2 tự kiểm tra một phần và ghi rõ mục còn chờ duyệt. Phải lập trình và kiểm thử từng gate với mẫu PASS/FAIL/HOLD trước khi bật Autopilot.
 
 ### Chính sách Autopilot — duyệt ngày 2026-12-02
 

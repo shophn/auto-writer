@@ -1,8 +1,5 @@
 name: Qwen CPU benchmark
 on:
-  push:
-    branches: [pilot-v2-cpu]
-    paths: [scripts/qwen_pilot.py]
   workflow_dispatch:
     inputs:
       model:
@@ -16,12 +13,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    strategy:
-      fail-fast: false
-      matrix:
-        size: ${{ fromJSON(github.event_name == 'push' && '["1.7","4"]' || format('["{0}"]', inputs.model)) }}
     env:
-      QWEN_SIZE: ${{ matrix.size }}
+      QWEN_SIZE: ${{ inputs.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -52,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: qwen-seo-pilot-${{ matrix.size }}
+          name: qwen-seo-pilot-${{ inputs.model }}
           path: out/pilot/qa.json
           if-no-files-found: warn
           retention-days: 7

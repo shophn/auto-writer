@@ -528,14 +528,31 @@ def fingerprint(row):
     return sha256(json.dumps(fields, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
+def intent_key(row):
+    fields = ("Tỉnh/thành", "Địa danh", "Phương tiện", "Góc nội dung")
+    values = [normalized(row.get(k)) for k in fields]
+    return sha256(json.dumps(values).encode()).hexdigest() if all(values) else None
+
+
+def benchmark_blocks():
+    path = Path(__file__).resolve().parents[1] / "docs" / "benchmark-v2.json"
+    return {value.casefold() for value in json.loads(path.read_text(encoding="utf-8"))["blocked"]}
+
+
 def make_draft(args, candidates, output):
     state_path = args.checkpoint / "checkpoint.json"
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
     outcome = []
     previous_hashes = {entry["body_hash"] for entry in state.values() if "body_hash" in entry}
+    existing_intents = {entry["intent_hash"] for entry in state.values()
+                        if entry.get("intent_hash") and entry.get("result") in
+                        ("pending_editorial_qa", "published")}
+    blocked = benchmark_blocks()
     candidates.sort(key=lambda item: (str(item[0].get("Ưu tiên") or "P9"), row_id(item[0])))
     for row, category_id, links in candidates:
         ident = row_id(row)
+        if ident in blocked:
+            continue
         if args.id and ident != args.id.strip().casefold():
             continue
         row_hash = fingerprint(row)
@@ -544,14 +561,20 @@ def make_draft(args, candidates, output):
             continue
         if not args.id and existing.get("row_hash") == row_hash:
             continue
-        entry = {"id": row["ID"], "row_hash": row_hash,
+        intent = intent_key(row)
+        if intent and intent in existing_intents:
+            continue
+        entry = {"id": row["ID"], "row_hash": row_hash, "intent_hash": intent,
                  "utc": datetime.now(timezone.utc).isoformat(), "result": "qa_failed"}
         try:
             metrics = entry["metrics"] = {}
             article = generate(row, metrics, args.checkpoint / "sections")
             count, body_hash = review_gates(row, article, metrics, set())
+            metrics["gates"]["G02"] = "SEMANTIC_INTENT_REVIEW"
             if body_hash in previous_hashes:
+                metrics["gates"]["G09"] = "FAIL_DUPLICATE"
                 raise ValueError("Thân bài trùng bản nháp đã có")
+            preview = wordpress_preview(row, article, links)
             for item in links:
                 # Each URL was taken from published LAB posts in the resolved category.
                 with HTTP.open(Request(item["url"], method="GET", headers={"User-Agent": "LAB-Auto-Writer/1.0"}),
@@ -559,7 +582,6 @@ def make_draft(args, candidates, output):
                     if response.status != 200 or not lab_path(response.url):
                         raise ValueError("Internal link chưa xác minh được HTTP 200")
             metrics["gates"]["G06"] = "ANCHOR_REVIEW"
-            preview = wordpress_preview(row, article, links)
             draft = dict(article, preview=preview, id=row["ID"], title=row["Tiêu đề SEO"], slug=row["Slug đề xuất"],
                          category_id=category_id, word_count=count, internal_links=links,
                          source_urls=source_urls(row), result="pending_editorial_qa")

@@ -8,7 +8,7 @@ There are 756 repeated IDs across Đà Nẵng/Đồng Nai (380), Quảng Ninh/Qu
 
 ## GitHub Actions
 
-Open **Actions → LAB Auto Writer → Run workflow** on `main`.
+V2 public builds run validation and the offline Qwen benchmark only. The WordPress modes below remain available in the local CLI or a private deployment. Do not put private inventory or drafts in public artifacts.
 
 | Mode | Result |
 | --- | --- |
@@ -19,7 +19,7 @@ Open **Actions → LAB Auto Writer → Run workflow** on `main`.
 
 For `preflight` and `generate`, set the Actions secrets `WP_LAB_USER` and `WP_LAB_APP_PASSWORD` to a WordPress LAB user and its Application Password. The account must be able to read other authors' drafts and private posts. A failed read blocks generation.
 
-Generation uses the existing CPU smoke test's pinned llama.cpp build and Apache-2.0 Qwen3-1.7B model on localhost. The workflow calls WordPress with GET requests and exports review drafts as JSON. An editor checks source accuracy, distinct local intent and suitability before publication. The checkpoint branch `auto-writer-checkpoint` retains review drafts and each attempted ID. An explicit `matrix_id` can retry a row that failed the automated gate if it is still eligible. Actions artifacts contain the latest report.
+Generation uses the existing CPU smoke test's pinned llama.cpp build and Apache-2.0 Qwen3-1.7B model on localhost. The workflow calls WordPress with GET requests and exports review drafts as JSON. An editor checks source accuracy, distinct local intent and suitability before publication. The checkpoint branch `auto-writer-checkpoint` retains review drafts and each attempted ID. An explicit `matrix_id` can retry a row that failed the automated gate if it is still eligible. Only the benchmark exports aggregate measurements. In a persistent private workspace, section files under the checkpoint directory allow interrupted work to resume. Hosted jobs do not retain those files.
 
 To rebuild the workbook locally using the original ZIP:
 
