@@ -351,33 +351,75 @@ def qa(row, article):
     return count, sha256(" ".join(map(normalized, paragraphs)).encode()).hexdigest()
 
 
-def generate(row):
-    fields = ("Tỉnh/thành", "Địa danh", "Cấp địa danh", "Phương tiện", "Từ khóa chính",
-              "Tiêu đề SEO", "Góc nội dung", "Ghi chú QA", "Ghi chú QA / kiểm chứng địa phương")
-    brief = {key: row[key] for key in fields if row.get(key)}
-    brief["Nguồn địa giới để biên tập viên đối chiếu"] = source_urls(row)
-    prompt = f"""Soạn bản nháp hướng dẫn thuê xe bằng tiếng Việt theo dữ liệu sau.
-Trả JSON duy nhất với khóa "meta", "sections", "faq". Meta 140–155 ký tự, có địa danh và loại xe.
-sections là mảng ít nhất 3 mục, mỗi mục có "heading" và "paragraphs" (mảng văn bản thuần).
-faq là mảng 3–5 mục, mỗi mục có "question" và "answer". Nội dung và FAQ tổng cộng
-{row['_min']}–{row['_max']} từ. Hướng dẫn phải phù hợp góc nội dung, hữu ích và không lặp ý.
-Dùng dữ liệu làm tham chiếu, chỉ nêu chi tiết địa phương có trong dữ liệu.
-Không khẳng định đã đọc URL, không bịa giá, nguồn cung, tuyến đường, địa chỉ, luật hay chức năng đặt xe.
-Không chèn URL, HTML, Markdown, H1 hay liên kết. Nếu thiếu cơ sở để viết bài hữu ích, trả {{"hold": true}}.
-Dữ liệu: {json.dumps(brief, ensure_ascii=False)}
-/no_think"""
-    response, _ = request_json(QWEN, headers={"Content-Type": "application/json"}, payload={
-        "model": "local", "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 8500, "temperature": 0.3, "chat_template_kwargs": {"enable_thinking": False},
-        "response_format": {"type": "json_object"},
-    }, timeout=600)
-    choice = response["choices"][0]
-    if choice["finish_reason"] != "stop":
-        raise ValueError("Qwen dừng trước khi hoàn tất bài")
-    article = json.loads(choice["message"]["content"])
-    if article == {"hold": True}:
-        raise ValueError("Qwen báo thiếu cơ sở nội dung")
-    return article
+def generate(row, metrics=None):
+    import time
+    metrics = metrics if metrics is not None else {}
+    metrics.update(tokens=0, calls=0, repairs=0, generation_s=0)
+    topic = row["Tiêu đề SEO"]
+    entity = f"{row['Phương tiện']} tại {row['Địa danh']}"
+    lead = f"Bạn cần thuê {entity}? "
+    endings = [
+        "Hãy hỏi trước về điểm nhận xe, giấy tờ, chi phí và cách xử lý sự cố để chủ động đối chiếu các phương án trước khi quyết định.",
+        "Tìm hiểu cách hỏi về điểm giao nhận, giấy tờ cần mang, chi phí và cách kiểm tra tình trạng xe trước khi ký nhận.",
+        "Xem cách xác nhận điểm giao xe, so sánh chi phí và kiểm tra giấy tờ, tình trạng xe trước khi nhận.",
+        "Xem cách hỏi về chi phí, kiểm tra xe và thống nhất thời gian giao nhận trước chuyến đi.",
+    ]
+    meta = next((lead+s for s in endings if 140 <= len(lead+s) <= 155), lead+endings[0])
+    base = f"""Viết tiếng Việt cho bài “{topic}”. Góc viết: {row.get('Góc nội dung')}.
+Chỉ viết phần được yêu cầu, văn xuôi thuần, không đề mục, danh sách, liên kết hay lời dẫn. Nêu ví dụ giả định cụ thể, không lặp ý.
+Không bịa giá, địa chỉ, luật, tuyến đường, nguồn cung, trải nghiệm hay tính năng app. Không nhận đã đọc nguồn. Nếu thiếu căn cứ trả HOLD."""
+
+    def ask(task, limit):
+        start = time.monotonic()
+        response, _ = request_json(QWEN, headers={"Content-Type":"application/json"}, payload={
+            "model":"local", "messages":[{"role":"user","content":base+"\n"+task+" /no_think"}],
+            "max_tokens":limit, "temperature":0.35,
+            "chat_template_kwargs":{"enable_thinking":False}}, timeout=300)
+        metrics["generation_s"] += time.monotonic()-start
+        metrics["calls"] += 1
+        metrics["tokens"] += response.get("usage", {}).get("completion_tokens", 0)
+        choice = response["choices"][0]
+        raw = choice["message"]["content"].strip()
+        if not raw or re.search(r"\bHOLD\b", raw, re.I):
+            raise ValueError("HOLD")
+        if choice["finish_reason"] != "stop":
+            raise ValueError("Incomplete section")
+        return [p.strip() for p in raw.splitlines() if p.strip()]
+
+    plan = [f"Cách tìm {entity} phù hợp với chuyến đi",
+            "Thống nhất điểm giao và giờ trả xe",
+            "So sánh chi phí và điều kiện đặt cọc",
+            "Kiểm tra tình trạng xe khi bàn giao",
+            "Xử lý sự cố và lưu bằng chứng khi trả xe"]
+    target = min(290, max(190, (row["_min"]+100)//6))
+    sections = []
+    for i, heading in enumerate(plan):
+        task = f"{heading}. Viết 3 đoạn, tổng khoảng {target} từ."
+        if not i:
+            task += " Trả lời thẳng nhu cầu của người đọc ngay câu đầu, nêu địa danh và loại xe."
+        sections.append(dict(heading=heading, paragraphs=ask(task, 900)))
+    questions = ["Nên hỏi gì nếu chưa biết chắc giờ đến?",
+                 "Làm sao xác nhận người giao xe đúng hẹn là bên đã thỏa thuận?",
+                 "Cần làm gì nếu muốn kéo dài thời gian thuê?"]
+    faq = [dict(question=q, answer=" ".join(ask(f"Trả lời FAQ sau trong 60 từ: {q}", 350))) for q in questions]
+
+    def size(s):
+        return word_count(" ".join(s["paragraphs"]))
+
+    def lengths():
+        return [size(s) for s in sections]+[word_count(" ".join(a["answer"] for a in faq))]
+
+    overhead = word_count(" ".join(plan+questions))
+    for section in sorted(sections, key=size):
+        total = overhead+sum(lengths())
+        if total >= row["_min"] or size(section) >= 260:
+            break
+        extra = min(285-size(section), max(65, row["_min"]-total+15))
+        task = f"Bổ sung một ví dụ mới khoảng {extra} từ cho mục {section['heading']}. Chỉ trả đoạn thêm, không lặp: "+ " ".join(section["paragraphs"])
+        section["paragraphs"].extend(ask(task, 800))
+        metrics["repairs"] += 1
+    metrics.update(parts=lengths(), words=overhead+sum(lengths()))
+    return dict(meta=meta, sections=sections, faq=faq)
 
 
 def fingerprint(row):

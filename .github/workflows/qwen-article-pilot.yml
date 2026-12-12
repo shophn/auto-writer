@@ -2,7 +2,7 @@ name: "Phase 3 - Qwen SEO article pilot"
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [pilot-v2-cpu]
     paths:
       - '.github/workflows/qwen-article-pilot.yml'
       - 'scripts/qwen_pilot.py'
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   pilot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,25 +23,39 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        id: cpu
+        with:
+          key: cpu-b12110-90862c4-q8-v2
+          path: |
+            runtime/llama.tar.gz
+            runtime/model.gguf
       - name: Download pinned CPU runtime and public model
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p runtime
-          curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o runtime/llama.tar.gz
+          test -s runtime/llama.tar.gz || curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o runtime/llama.tar.gz
           tar -xzf runtime/llama.tar.gz -C runtime
-          curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
+          test -s runtime/model.gguf || curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
           ls -lh runtime/model.gguf
-      - name: Write one Matrix article in Markdown and record QA
+      - uses: actions/cache/save@v4
+        if: steps.cpu.outputs.cache-hit != 'true'
+        with:
+          key: cpu-b12110-90862c4-q8-v2
+          path: |
+            runtime/llama.tar.gz
+            runtime/model.gguf
+      - name: Benchmark three articles in Markdown and record QA
         shell: bash
         run: |
           set -euo pipefail
           server="$(find runtime -type f -name llama-server -print -quit)"
           test -n "$server"
           export LD_LIBRARY_PATH="$(dirname "$server"):${LD_LIBRARY_PATH:-}"
-          "$server" -m runtime/model.gguf --host 127.0.0.1 --port 8080 -ngl 0 -t 2 -c 8192 -np 1 > runtime/server.log 2>&1 &
+          "$server" -m runtime/model.gguf --host 127.0.0.1 --port 8080 -ngl 0 -t 4 -c 8192 -np 1 > runtime/server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; tail -n 35 runtime/server.log' EXIT
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
             kill -0 "$pid"
@@ -53,6 +67,6 @@ jobs:
         if: always()
         with:
           name: qwen-seo-pilot
-          path: out/pilot/
+          path: out/pilot/qa.json
           if-no-files-found: warn
           retention-days: 7
