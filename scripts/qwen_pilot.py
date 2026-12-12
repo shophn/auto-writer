@@ -1,10 +1,9 @@
 """Manual review benchmark. Only aggregate measurements leave the runner."""
 import json
-import re
+import os
 import time
 from pathlib import Path
-from auto_writer import (MATRIX, classify, generate, load_matrix, normalized, qa,
-                         save_json, Inventory, wp_inventory, HTTP, lab_path)
+from auto_writer import (MATRIX, classify, generate, load_matrix, review_gates, save_json)
 
 
 def main():
@@ -12,9 +11,8 @@ def main():
     report, _ = classify(rows)
     eligible = {r["ID"]: r for r, item in zip(rows, report)
                 if item["result"] == "valid_for_preflight"}
-    inventory = None  # Offline benchmark: no WordPress traffic.
     results, seen = [], set()
-    for ident in ("AG-002-1", "BN-002-1", "CM-002-1"):
+    for ident in ("BN-002-1", "CT-002-1", "CB-002-1"):
         start = time.monotonic()
         gates = {f"G{i:02}": "REVIEW" for i in range(1, 11)}
         gates.update(G02="PRIVATE_INVENTORY_REQUIRED", G03="SOURCE_REVIEW",
@@ -27,50 +25,16 @@ def main():
             original = eligible[ident]
             row = dict(original, _min=1000, _max=1500)
             gates["G01"] = "CATEGORY_UNVERIFIED"
-            links = []
-            if inventory:
-                if inventory.match(row):
-                    gates["G02"] = "PUBLIC_MATCH"
-                    continue
-                category, links = inventory.related(row)
-                if category is not None:
-                    gates["G01"] = "INTENT_REVIEW"
-            article = generate(row, m)
-            save_json(Path("out/local") / (ident+".json"), dict(article, title=row["Tiêu đề SEO"], links=links))
+            m["model_b"] = os.getenv("QWEN_SIZE", "1.7")
+            article = generate(row, m, Path("out/local/sections"))
+            save_json(Path("out/local") / (ident+".json"), dict(article, title=row["Tiêu đề SEO"]))
             m["official_length"] = original["_min"] <= m["words"] <= original["_max"]
             m["trial_length"] = 1000 <= m["words"] <= 1500
-            m["meta_chars"] = len(article["meta"])
-            m["structure"] = True
-            try:
-                qa(row, article)
-            except ValueError:
-                m["structure"] = False
-            if not m["structure"]:
-                gates["G04"] = "CHECK_STRUCTURE"
-            if not m["trial_length"]:
-                gates["G05"] = "FAIL_LENGTH"
-            intro = normalized(article["sections"][0]["paragraphs"][0])
-            if not all(normalized(row[k]) in intro for k in ("Địa danh", "Phương tiện")):
-                gates["G07"] = "CHECK_OPENING"
-            paragraphs = [normalized(p) for s in article["sections"] for p in s["paragraphs"]]
-            paragraphs.extend(normalized(f["answer"]) for f in article["faq"])
-            if seen.intersection(paragraphs) or len(set(paragraphs)) != len(paragraphs):
-                gates["G09"] = "FAIL_DUPLICATE"
-            seen.update(paragraphs)
-            m["links_ok"] = 0
-            for link in links[:8]:
-                try:
-                    with HTTP.open(link["url"], timeout=10) as response:
-                        if response.status == 200 and lab_path(response.url):
-                            m["links_ok"] += 1
-                except OSError:
-                    pass
-            if m["links_ok"] >= 3:
-                gates["G06"] = "ANCHOR_REVIEW"
-            m["status"] = "REVIEW_ONLY" if m["structure"] else "FAIL"
+            review_gates(row, article, m, seen)
+            m["status"] = "REVIEW_ONLY"
         except Exception as exc:
-            m["error"] = type(exc).__name__
-            m["status"] = "HOLD" if str(exc) == "HOLD" else "ERROR"
+            m["error"] = "TRUNCATED" if str(exc) == "Incomplete section" else type(exc).__name__
+            m["status"] = "HOLD" if str(exc) == "HOLD" else "FAIL"
         finally:
             m["seconds"] = round(time.monotonic()-start, 2)
             if m.get("generation_s"):

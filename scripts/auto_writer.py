@@ -351,10 +351,87 @@ def qa(row, article):
     return count, sha256(" ".join(map(normalized, paragraphs)).encode()).hexdigest()
 
 
-def generate(row, metrics=None):
+def research_outline(row):
+    """Use Matrix evidence only. URLs are leads, never treated as verified citations."""
+    if row["Trạng thái"] != "CHỜ QA" or row.get("Post ID") or row.get("URL thực tế"):
+        raise ValueError("HOLD")
+    sources = source_urls(row)
+    if not sources:
+        raise ValueError("HOLD")
+    place, vehicle = row["Địa danh"], row["Phương tiện"]
+    angle = str(row.get("Góc nội dung") or row["Tiêu đề SEO"]).strip()
+    plan = [f"Cách tìm {vehicle} tại {place} phù hợp với chuyến đi",
+            "Thống nhất điểm giao và giờ trả xe",
+            "So sánh chi phí và điều kiện đặt cọc",
+            "Kiểm tra tình trạng xe khi bàn giao",
+            "Xử lý sự cố và lưu bằng chứng khi trả xe"]
+    return dict(intent=angle, sources=sources, verified=False, headings=plan)
+
+
+def wordpress_preview(row, article, links):
+    """Offline adapter. The theme renders title as H1. Never send a request."""
+    from html import escape
+    if not 3 <= len(links) <= 8:
+        raise ValueError("Cần 3–8 liên kết")
+    paths = [lab_path(item["url"]) for item in links]
+    if not all(paths) or len(set(paths)) != len(paths):
+        raise ValueError("Liên kết ngoài LAB hoặc trùng")
+    content = []
+    for section in article["sections"]:
+        content.append("<h2>"+escape(section["heading"])+"</h2>")
+        content.extend("<p>"+escape(p)+"</p>" for p in section["paragraphs"])
+    content.append("<h2>FAQ</h2>")
+    for item in article["faq"]:
+        content.extend(["<h3>"+escape(item["question"])+"</h3>", "<p>"+escape(item["answer"])+"</p>"])
+    for item in links:
+        if not plain(item["title"]):
+            raise ValueError("Thiếu anchor")
+        content.append('<p><a href="'+escape(item["url"])+'">'+escape(item["title"])+'</a></p>')
+    return dict(title=row["Tiêu đề SEO"], slug=row["Slug đề xuất"], content="\n".join(content),
+                meta_description=article["meta"], status="draft")
+
+
+def review_gates(row, article, metrics, seen):
+    """Partial checks only. No automatic clearance of editorial or live-site gates."""
+    gates = dict(G01="CATEGORY_INTENT_REVIEW", G02="INVENTORY_REVIEW", G03="SOURCE_REVIEW",
+                 G04="RENDER_REVIEW", G05="EDITORIAL_REVIEW", G06="UNVERIFIED",
+                 G07="EVIDENCE_REVIEW", G08="NOT_RENDERED", G09="SEMANTIC_REVIEW",
+                 G10="RELEASE_BLOCKED")
+    metrics["gates"] = gates
+    sections, faq = article["sections"], article["faq"]
+    paragraphs = [normalized(p) for s in sections for p in s["paragraphs"]]
+    paragraphs.extend(normalized(f["answer"]) for f in faq)
+    if seen.intersection(paragraphs) or len(set(paragraphs)) != len(paragraphs):
+        gates["G09"] = "FAIL_DUPLICATE"
+    seen.update(paragraphs)
+    if not all(normalized(row[k]) in paragraphs[0] for k in ("Địa danh", "Phương tiện")):
+        gates["G07"] = "CHECK_OPENING"
+    if not row["_min"] <= metrics["words"] <= row["_max"]:
+        gates["G05"] = "FAIL_LENGTH"
+    metrics["meta_chars"] = len(article["meta"])
+    metrics["structure"] = False
+    try:
+        result = qa(row, article)
+    except ValueError as exc:
+        reason = str(exc)
+        if "giá cụ thể" in reason:
+            gates["G03"] = "FAIL_PRICE"
+        elif "lặp" in reason:
+            gates["G09"] = "FAIL_DUPLICATE"
+        elif not reason.startswith("Số từ"):
+            gates["G04"] = "FAIL_STRUCTURE"
+        raise
+    metrics["structure"] = True
+    if gates["G09"].startswith("FAIL"):
+        raise ValueError("Trùng đoạn với bài khác")
+    return result
+
+
+def generate(row, metrics=None, resume=None):
     import time
     metrics = metrics if metrics is not None else {}
     metrics.update(tokens=0, calls=0, repairs=0, generation_s=0)
+    brief = research_outline(row)
     topic = row["Tiêu đề SEO"]
     entity = f"{row['Phương tiện']} tại {row['Địa danh']}"
     lead = f"Bạn cần thuê {entity}? "
@@ -365,11 +442,17 @@ def generate(row, metrics=None):
         "Xem cách hỏi về chi phí, kiểm tra xe và thống nhất thời gian giao nhận trước chuyến đi.",
     ]
     meta = next((lead+s for s in endings if 140 <= len(lead+s) <= 155), lead+endings[0])
-    base = f"""Viết tiếng Việt cho bài “{topic}”. Góc viết: {row.get('Góc nội dung')}.
+    base = f"""Viết tiếng Việt cho bài “{topic}”. Góc viết: {brief['intent']}.
 Chỉ viết phần được yêu cầu, văn xuôi thuần, không đề mục, danh sách, liên kết hay lời dẫn. Nêu ví dụ giả định cụ thể, không lặp ý.
 Không bịa giá, địa chỉ, luật, tuyến đường, nguồn cung, trải nghiệm hay tính năng app. Không nhận đã đọc nguồn. Nếu thiếu căn cứ trả HOLD."""
 
     def ask(task, limit):
+        cache = None
+        if resume is not None:
+            key = (row_id(row), fingerprint(row), os.getenv("QWEN_SIZE", "1.7"), base, task, limit)
+            cache = resume / (sha256(repr(key).encode()).hexdigest()+".json")
+            if cache.exists():
+                return json.loads(cache.read_text(encoding="utf-8"))
         start = time.monotonic()
         response, _ = request_json(QWEN, headers={"Content-Type":"application/json"}, payload={
             "model":"local", "messages":[{"role":"user","content":base+"\n"+task+" /no_think"}],
@@ -380,28 +463,46 @@ Không bịa giá, địa chỉ, luật, tuyến đường, nguồn cung, trải
         metrics["tokens"] += response.get("usage", {}).get("completion_tokens", 0)
         choice = response["choices"][0]
         raw = choice["message"]["content"].strip()
-        if not raw or re.search(r"\bHOLD\b", raw, re.I):
+        if re.search(r"\bHOLD\b", raw, re.I):
             raise ValueError("HOLD")
-        if choice["finish_reason"] != "stop":
+        if not raw or choice["finish_reason"] != "stop":
             raise ValueError("Incomplete section")
-        return [p.strip() for p in raw.splitlines() if p.strip()]
+        parts = [p.strip() for p in raw.splitlines() if p.strip()]
+        if cache is not None and all(map(article_text, parts)):
+            save_json(cache, parts)
+        return parts
 
-    plan = [f"Cách tìm {entity} phù hợp với chuyến đi",
-            "Thống nhất điểm giao và giờ trả xe",
-            "So sánh chi phí và điều kiện đặt cọc",
-            "Kiểm tra tình trạng xe khi bàn giao",
-            "Xử lý sự cố và lưu bằng chứng khi trả xe"]
-    target = min(290, max(190, (row["_min"]+100)//6))
+    def bounded(paragraphs, budget):
+        # Only drop trailing complete sentences, never slice a word or a sentence.
+        if word_count(" ".join(paragraphs)) <= budget:
+            return paragraphs
+        kept = []
+        for paragraph in paragraphs:
+            sentences = []
+            for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+                n = word_count(sentence)
+                if n > budget:
+                    if sentences:
+                        kept.append(" ".join(sentences))
+                    return kept or paragraphs
+                sentences.append(sentence)
+                budget -= n
+            kept.append(" ".join(sentences))
+        return kept
+
+    plan = brief["headings"]
+    target = min(290, max(175, (row["_min"]+50)//6))
+    cap = min(300, (row["_max"]-100)//6)
     sections = []
     for i, heading in enumerate(plan):
         task = f"{heading}. Viết 3 đoạn, tổng khoảng {target} từ."
         if not i:
             task += " Trả lời thẳng nhu cầu của người đọc ngay câu đầu, nêu địa danh và loại xe."
-        sections.append(dict(heading=heading, paragraphs=ask(task, 900)))
+        sections.append(dict(heading=heading, paragraphs=bounded(ask(task, 1000), cap)))
     questions = ["Nên hỏi gì nếu chưa biết chắc giờ đến?",
                  "Làm sao xác nhận người giao xe đúng hẹn là bên đã thỏa thuận?",
                  "Cần làm gì nếu muốn kéo dài thời gian thuê?"]
-    faq = [dict(question=q, answer=" ".join(ask(f"Trả lời FAQ sau trong 60 từ: {q}", 350))) for q in questions]
+    faq = [dict(question=q, answer=" ".join(bounded(ask(f"Trả lời FAQ sau trong 55 từ: {q}", 500), cap//3))) for q in questions]
 
     def size(s):
         return word_count(" ".join(s["paragraphs"]))
@@ -412,11 +513,11 @@ Không bịa giá, địa chỉ, luật, tuyến đường, nguồn cung, trải
     overhead = word_count(" ".join(plan+questions))
     for section in sorted(sections, key=size):
         total = overhead+sum(lengths())
-        if total >= row["_min"] or size(section) >= 260:
+        if total >= row["_min"] or size(section) >= cap-20:
             break
-        extra = min(285-size(section), max(65, row["_min"]-total+15))
+        extra = min(cap-size(section), max(65, row["_min"]-total+15))
         task = f"Bổ sung một ví dụ mới khoảng {extra} từ cho mục {section['heading']}. Chỉ trả đoạn thêm, không lặp: "+ " ".join(section["paragraphs"])
-        section["paragraphs"].extend(ask(task, 800))
+        section["paragraphs"].extend(bounded(ask(task, 800), cap-size(section)))
         metrics["repairs"] += 1
     metrics.update(parts=lengths(), words=overhead+sum(lengths()))
     return dict(meta=meta, sections=sections, faq=faq)
@@ -439,15 +540,16 @@ def make_draft(args, candidates, output):
             continue
         row_hash = fingerprint(row)
         existing = state.get(ident, {})
-        if existing.get("result") == "pending_editorial_qa":
+        if str(existing.get("result", "")).casefold() in {"pending_editorial_qa", "published", "hold"}:
             continue
         if not args.id and existing.get("row_hash") == row_hash:
             continue
         entry = {"id": row["ID"], "row_hash": row_hash,
                  "utc": datetime.now(timezone.utc).isoformat(), "result": "qa_failed"}
         try:
-            article = generate(row)
-            count, body_hash = qa(row, article)
+            metrics = entry["metrics"] = {}
+            article = generate(row, metrics, args.checkpoint / "sections")
+            count, body_hash = review_gates(row, article, metrics, set())
             if body_hash in previous_hashes:
                 raise ValueError("Thân bài trùng bản nháp đã có")
             for item in links:
@@ -456,7 +558,9 @@ def make_draft(args, candidates, output):
                                timeout=30) as response:
                     if response.status != 200 or not lab_path(response.url):
                         raise ValueError("Internal link chưa xác minh được HTTP 200")
-            draft = dict(article, id=row["ID"], title=row["Tiêu đề SEO"], slug=row["Slug đề xuất"],
+            metrics["gates"]["G06"] = "ANCHOR_REVIEW"
+            preview = wordpress_preview(row, article, links)
+            draft = dict(article, preview=preview, id=row["ID"], title=row["Tiêu đề SEO"], slug=row["Slug đề xuất"],
                          category_id=category_id, word_count=count, internal_links=links,
                          source_urls=source_urls(row), result="pending_editorial_qa")
             name = sha256(ident.encode()).hexdigest()[:20] + ".json"
@@ -465,7 +569,9 @@ def make_draft(args, candidates, output):
             entry.update(result="pending_editorial_qa", body_hash=body_hash, draft=f"drafts/{name}")
             previous_hashes.add(body_hash)
         except (ValueError, OSError) as exc:
-            entry["reason"] = str(exc)
+            if str(exc) == "HOLD":
+                entry["result"] = "hold"
+            entry["reason"] = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
         state[ident] = entry
         save_json(state_path, state)
         outcome.append(entry)

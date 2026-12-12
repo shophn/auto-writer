@@ -33,7 +33,7 @@ jobs:
           export LD_LIBRARY_PATH="$(dirname "$server"):${LD_LIBRARY_PATH:-}"
           "$server" -m runtime/model.gguf --host 127.0.0.1 --port 8080 -ngl 0 -t 2 -c 2048 > runtime/server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; tail -n 35 runtime/server.log' EXIT
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then break; fi
             kill -0 "$pid"
