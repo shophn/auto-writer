@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qwen-article-pilot
+  group: qwen-4b-pilot
   cancel-in-progress: false
 jobs:
   pilot:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/cache/restore@v4
         id: cpu
         with:
-          key: cpu-b12110-90862c4-q8-v2
+          key: cpu-b12110-bc64014-q4-v2
           path: |
             runtime/llama.tar.gz
             runtime/model.gguf
@@ -37,16 +37,16 @@ jobs:
           mkdir -p runtime
           test -s runtime/llama.tar.gz || curl -fL --retry 2 --max-time 180 https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-ubuntu-x64.tar.gz -o runtime/llama.tar.gz
           tar -xzf runtime/llama.tar.gz -C runtime
-          test -s runtime/model.gguf || curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf -o runtime/model.gguf
+          test -s runtime/model.gguf || curl -fL --retry 2 --max-time 240 https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf -o runtime/model.gguf
           ls -lh runtime/model.gguf
       - uses: actions/cache/save@v4
         if: steps.cpu.outputs.cache-hit != 'true'
         with:
-          key: cpu-b12110-90862c4-q8-v2
+          key: cpu-b12110-bc64014-q4-v2
           path: |
             runtime/llama.tar.gz
             runtime/model.gguf
-      - name: Benchmark three articles in Markdown and record QA
+      - name: Benchmark three articles in JSON and record QA
         shell: bash
         run: |
           set -euo pipefail

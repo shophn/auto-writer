@@ -12,10 +12,7 @@ def main():
     report, _ = classify(rows)
     eligible = {r["ID"]: r for r, item in zip(rows, report)
                 if item["result"] == "valid_for_preflight"}
-    try:
-        inventory = Inventory(*wp_inventory(True))
-    except Exception:
-        inventory = None
+    inventory = None  # Offline benchmark: no WordPress traffic.
     results, seen = [], set()
     for ident in ("AG-002-1", "BN-002-1", "CM-002-1"):
         start = time.monotonic()
